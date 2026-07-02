@@ -9,6 +9,8 @@ import { useProbadorState } from "./ProbadorIA/useProbadorState";
 import { EmailGateForm } from "./ProbadorIA/EmailGateForm";
 import { PhotoUploader } from "./ProbadorIA/PhotoUploader";
 import { ResultDisplay } from "./ProbadorIA/ResultDisplay";
+import { GeneracionEnCurso } from "./ProbadorIA/GeneracionEnCurso";
+import { ErrorProbador } from "./ProbadorIA/ErrorProbador";
 
 // Imagen de preview en panel derecho por modelo (antes de generar)
 const MODEL_PREVIEW_IMG = {
@@ -77,8 +79,12 @@ export function ProbadorPage() {
     dispatch({ type: "GENERATE_OK", imageBase64: b64, remainingUses: r });
   };
 
-  const handleGenerateError = (msg) => {
-    dispatch({ type: "GENERATE_ERROR", message: msg });
+  const handleGenerateStart = () => {
+    dispatch({ type: "START_GENERATE" });
+  };
+
+  const handleGenerateError = (tipo) => {
+    dispatch({ type: "GENERATE_ERROR", message: tipo });
   };
 
   const handleRetry = () => {
@@ -257,22 +263,18 @@ export function ProbadorPage() {
                     email={email}
                     modelo={selectedModel}
                     remainingUses={remainingUses ?? 0}
+                    onGenerateStart={handleGenerateStart}
                     onGenerateOk={handleGenerateOk}
                     onQuotaExhausted={handleQuotaExhausted}
                     onGenerateError={handleGenerateError}
                   />
                   {errorMessage && (
-                    <div style={{
-                      marginTop: 12,
-                      padding: "12px 16px",
-                      background: "#FEF2F2",
-                      border: "1px solid #FECACA",
-                      color: "#B91C1C",
-                      fontSize: 13,
-                      lineHeight: 1.5,
-                    }}>
-                      {errorMessage}
-                    </div>
+                    <ErrorProbador
+                      tipo={errorMessage}
+                      onReintentar={() => dispatch({ type: "GENERATE_ERROR", message: null })}
+                      onIrTienda={() => { window.location.href = "/tienda"; }}
+                      onIrInicio={() => dispatch({ type: "RESET_ALL" })}
+                    />
                   )}
                   <div style={{
                     marginTop: 16,
@@ -343,36 +345,22 @@ export function ProbadorPage() {
               Paso 3 · Resultado
             </div>
 
-            {/* Skeleton / spinner durante carga */}
-            {isLoading && (
+            {/* Skeleton mínimo durante gate_pending (email) */}
+            {isLoadingGate && (
               <div style={{
                 aspectRatio: isMobile ? "3/4" : "4/5",
                 background: "var(--vp-cream-soft)",
                 display: "flex",
-                flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 16,
                 border: "1px solid rgba(74,46,28,.1)",
               }}>
-                <div style={{
-                  width: 40,
-                  height: 40,
-                  border: "3px solid var(--vp-olive-muted)",
-                  borderTopColor: "var(--vp-olive)",
-                  borderRadius: "50%",
-                  animation: "vp-spin 0.9s linear infinite",
-                }} />
                 <div style={{
                   fontSize: 13,
                   color: "var(--vp-ink-muted)",
                   textAlign: "center",
-                  maxWidth: 220,
-                  lineHeight: 1.5,
                 }}>
-                  {isLoadingGate
-                    ? "Verificando email…"
-                    : "Generando visualización… esto puede tardar hasta 30 segundos"}
+                  Verificando email…
                 </div>
               </div>
             )}
@@ -385,6 +373,7 @@ export function ProbadorPage() {
                   modelo={selectedModel}
                   productPrice={currentProduct?.price ?? null}
                   productSlug={currentProduct?.slug ?? null}
+                  remainingUses={remainingUses}
                   onRetry={handleRetry}
                 />
                 <div style={{
@@ -519,6 +508,12 @@ export function ProbadorPage() {
           </div>
         </div>
       </section>
+
+      {/* Overlay de generación premium — visible cuando phase === "generating" */}
+      <GeneracionEnCurso
+        visible={isGenerating}
+        onCancel={() => dispatch({ type: "GENERATE_ERROR", message: null })}
+      />
 
       <style>{`
         @keyframes vp-spin {

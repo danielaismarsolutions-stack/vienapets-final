@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import styles from "./ResultDisplay.module.css";
 
-export function ResultDisplay({ imageBase64, modelo, productPrice, productSlug, onRetry }) {
+export function ResultDisplay({ imageBase64, modelo, productPrice, productSlug, remainingUses, onRetry }) {
   const canvasRef = useRef(null);
   const [watermarkedDataUrl, setWatermarkedDataUrl] = useState(null);
+  const [shareModalVisible, setShareModalVisible] = useState(false);
   const modelLabel = modelo
     ? modelo.charAt(0).toUpperCase() + modelo.slice(1)
     : "";
@@ -40,6 +42,15 @@ export function ResultDisplay({ imageBase64, modelo, productPrice, productSlug, 
     ? (productPrice / 100).toFixed(2).replace(".", ",") + " €"
     : null;
 
+  const handleDownload = () => {
+    if (!watermarkedDataUrl) return;
+    const ts = Date.now();
+    const a = document.createElement("a");
+    a.href = watermarkedDataUrl;
+    a.download = `vienapets-probador-${modelo || "resultado"}-${ts}.png`;
+    a.click();
+  };
+
   const handleShare = async () => {
     if (!watermarkedDataUrl) return;
     try {
@@ -54,45 +65,37 @@ export function ResultDisplay({ imageBase64, modelo, productPrice, productSlug, 
         return;
       }
     } catch {
-      // fallback a descarga si share falla
+      // fallback: mostrar modal con instrucciones
     }
-    // Fallback: descarga directa
-    const a = document.createElement("a");
-    a.href = watermarkedDataUrl;
-    a.download = `vienapets-${modelo}.png`;
-    a.click();
+    // En desktop o si share falló → mostrar modal
+    setShareModalVisible(true);
   };
 
+  const usesLeft = typeof remainingUses === "number" ? remainingUses : null;
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className={styles.wrapper}>
       {/* Canvas oculto para watermark */}
       <canvas ref={canvasRef} style={{ display: "none" }} />
 
-      {/* Imagen con watermark */}
-      <div style={{ position: "relative", background: "var(--vp-cream-soft)" }}>
+      {/* Imagen resultado */}
+      <div className={styles.imageFrame}>
         {watermarkedDataUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={watermarkedDataUrl}
             alt={`Visualización IA de tu perro con arnés ${modelLabel}`}
-            style={{ width: "100%", display: "block" }}
+            className={styles.resultImage}
           />
         ) : (
-          <div style={{
-            aspectRatio: "4/5",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "var(--vp-ink-muted)",
-            fontSize: 13,
-          }}>
+          <div className={styles.imagePlaceholder}>
             Preparando imagen…
           </div>
         )}
       </div>
 
-      {/* CTAs */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {/* Barra de acciones */}
+      <div className={styles.actions}>
         {/* Primario: comprar */}
         {productSlug && (
           <a
@@ -104,37 +107,88 @@ export function ResultDisplay({ imageBase64, modelo, productPrice, productSlug, 
           </a>
         )}
 
-        {/* Secundario: compartir / descargar */}
+        {/* Descargar */}
         {watermarkedDataUrl && (
-          <button
-            onClick={handleShare}
-            className="vp-btn ghost full"
-          >
+          <button onClick={handleDownload} className="vp-btn full">
+            Descargar imagen
+          </button>
+        )}
+
+        {/* Compartir en Instagram */}
+        {watermarkedDataUrl && (
+          <button onClick={handleShare} className="vp-btn ghost full">
             Compartir en Instagram
           </button>
         )}
 
-        {/* Terciario: probar con otra foto */}
-        <button
-          onClick={onRetry}
-          style={{
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            fontFamily: "var(--font-body)",
-            fontSize: 12,
-            letterSpacing: "0.2em",
-            textTransform: "uppercase",
-            color: "var(--vp-brown)",
-            textDecoration: "underline",
-            textDecorationColor: "rgba(74,46,28,.4)",
-            padding: "8px 0",
-            textAlign: "center",
-          }}
-        >
-          Probar con otra foto
-        </button>
+        {/* Otra prueba */}
+        {usesLeft !== 0 ? (
+          <button
+            onClick={onRetry}
+            type="button"
+            className={styles.retryBtn}
+          >
+            Probar con otra foto
+          </button>
+        ) : (
+          <p className={styles.noUsesMsg}>
+            Has usado tus 3 pruebas.{" "}
+            <a href="/tienda" style={{ color: "var(--vp-brown)", textDecoration: "underline" }}>
+              ¡Visita nuestra tienda!
+            </a>
+          </p>
+        )}
       </div>
+
+      {/* Chip de usos restantes */}
+      {usesLeft !== null && (
+        <div className={styles.usesChip}>
+          {usesLeft === 0
+            ? "No te quedan pruebas"
+            : usesLeft === 1
+            ? "Te queda 1 prueba"
+            : `Te quedan ${usesLeft} pruebas`}
+        </div>
+      )}
+
+      {/* Disclaimer legal */}
+      <p className={styles.disclaimer}>
+        El resultado es una recomendación orientativa generada con IA. Consulta nuestra{" "}
+        <a href="/guia-tallas" style={{ color: "var(--vp-brown)", textDecoration: "underline" }}>
+          guía de tallas
+        </a>{" "}
+        antes de comprar para asegurar el ajuste correcto.
+      </p>
+
+      {/* Modal instrucciones compartir (desktop fallback) */}
+      {shareModalVisible && (
+        <div
+          className={styles.shareModalOverlay}
+          onClick={() => setShareModalVisible(false)}
+        >
+          <div
+            className={styles.shareModalCard}
+            onClick={e => e.stopPropagation()}
+          >
+            <button
+              className={styles.shareModalClose}
+              onClick={() => setShareModalVisible(false)}
+              aria-label="Cerrar"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+            <p className={styles.shareModalText}>
+              Descarga la imagen y súbela a Instagram desde tu móvil.
+            </p>
+            <button onClick={() => { handleDownload(); setShareModalVisible(false); }} className="vp-btn olive full">
+              Descargar imagen
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

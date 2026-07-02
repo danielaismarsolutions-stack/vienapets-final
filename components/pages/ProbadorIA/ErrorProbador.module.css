@@ -1,0 +1,42 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 400px;
+  margin: 16px auto 0;
+  padding: 24px 20px;
+  background: var(--vp-paper);
+  border: 1px solid rgba(192, 57, 43, 0.2);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.iconWrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.titulo {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-weight: 400;
+  color: var(--vp-brown);
+  margin: 0;
+}
+
+.mensaje {
+  font-size: 0.9rem;
+  color: var(--vp-ink-muted);
+  line-height: 1.55;
+  margin: 0;
+}
+
+.ctaRow {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 4px;
+}

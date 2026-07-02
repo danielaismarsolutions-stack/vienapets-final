@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const TIMEOUT_MS = 90_000; // 90 segundos
 
-export function PhotoUploader({ email, modelo, remainingUses, onGenerateOk, onQuotaExhausted, onGenerateError }) {
+export function PhotoUploader({ email, modelo, remainingUses, onGenerateStart, onGenerateOk, onQuotaExhausted, onGenerateError }) {
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -42,12 +43,16 @@ export function PhotoUploader({ email, modelo, remainingUses, onGenerateOk, onQu
     if (!file || generating) return;
     setGenerating(true);
     setFileError(null);
+    onGenerateStart?.();
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
     try {
       // Convertir a base64
       const base64 = await new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = () => resolve(reader.result); // incluye prefijo data:...
+        reader.onload = () => resolve(reader.result);
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
@@ -57,6 +62,7 @@ export function PhotoUploader({ email, modelo, remainingUses, onGenerateOk, onQu
 
       const res = await fetch(`${supabaseUrl}/functions/v1/probador-generate`, {
         method: "POST",
+        signal: controller.signal,
         headers: {
           "Authorization": `Bearer ${anonKey}`,
           "apikey": anonKey,
@@ -65,21 +71,29 @@ export function PhotoUploader({ email, modelo, remainingUses, onGenerateOk, onQu
         body: JSON.stringify({ email, modelo, image_base64: base64 }),
       });
 
-      const data = await res.json();
+      clearTimeout(timeoutId);
+      const data = await res.json().catch(() => ({}));
 
       if (res.status === 429 || data?.error === "cuota_agotada") {
-        onQuotaExhausted("Has agotado tus 3 visualizaciones disponibles para este email.");
+        onQuotaExhausted("cuota_agotada");
         return;
       }
 
-      if (!res.ok || !data?.image_base64) {
-        onGenerateError("No hemos podido generar la imagen. Inténtalo de nuevo con otra foto. Si el problema persiste, escríbenos.");
+      if (res.ok && data?.image_base64) {
+        onGenerateOk({ imageBase64: data.image_base64, remainingUses: data.remaining_uses ?? 0 });
         return;
       }
 
-      onGenerateOk({ imageBase64: data.image_base64, remainingUses: data.remaining_uses });
-    } catch {
-      onGenerateError("No hemos podido generar la imagen. Inténtalo de nuevo con otra foto. Si el problema persiste, escríbenos.");
+      // Mapear error del backend al tipo correspondiente
+      const errorTipo = data?.error || "server_error";
+      onGenerateError(errorTipo);
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (err.name === "AbortError") {
+        onGenerateError("timeout");
+      } else {
+        onGenerateError("network_error");
+      }
     } finally {
       setGenerating(false);
     }
@@ -196,26 +210,7 @@ export function PhotoUploader({ email, modelo, remainingUses, onGenerateOk, onQu
         </div>
       )}
 
-      {/* Loading state */}
-      {generating && (
-        <div style={{
-          padding: "14px 16px",
-          background: "var(--vp-cream-soft)",
-          fontSize: 13,
-          color: "var(--vp-ink-soft)",
-          lineHeight: 1.6,
-          textAlign: "center",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 10,
-        }}>
-          <span style={{ display: "inline-block", animation: "vp-spin 1s linear infinite", fontSize: 18 }}>⟳</span>
-          Generando visualización… esto puede tardar hasta 30 segundos
-        </div>
-      )}
-
-      {/* Botón generar */}
+      {/* Botón generar (solo cuando hay archivo y no está generando) */}
       {file && !generating && (
         <button
           onClick={handleGenerate}
@@ -224,13 +219,6 @@ export function PhotoUploader({ email, modelo, remainingUses, onGenerateOk, onQu
           Generar visualización →
         </button>
       )}
-
-      <style>{`
-        @keyframes vp-spin {
-          from { transform: rotate(0deg); }
-          to   { transform: rotate(360deg); }
-        }
-      `}</style>
     </div>
   );
 }
