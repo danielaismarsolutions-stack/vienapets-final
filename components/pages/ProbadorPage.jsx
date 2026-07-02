@@ -373,6 +373,7 @@ export function ProbadorPage() {
                   modelo={selectedModel}
                   productPrice={currentProduct?.price ?? null}
                   productSlug={currentProduct?.slug ?? null}
+                  remainingUses={remainingUses}
                   onRetry={handleRetry}
                 />
                 <div style={{
