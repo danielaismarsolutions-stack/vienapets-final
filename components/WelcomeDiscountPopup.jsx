@@ -13,7 +13,7 @@ export default function WelcomeDiscountPopup() {
   useEffect(() => {
     if (localStorage.getItem('vp_popup_dismissed')) return;
 
-    const timer = setTimeout(() => setVisible(true), 4000);
+    const timer = setTimeout(() => setVisible(true), 800);
     return () => clearTimeout(timer);
   }, []);
 
@@ -37,6 +37,12 @@ export default function WelcomeDiscountPopup() {
   }
 
   async function handleSubmit() {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setStatus('error');
+      setErrorMessage('Introduce un email válido');
+      return;
+    }
+
     setStatus('loading');
     setErrorMessage('');
 
@@ -50,9 +56,8 @@ export default function WelcomeDiscountPopup() {
       if (res.status === 200) {
         setStatus('success');
       } else if (res.status === 400) {
-        const json = await res.json().catch(() => ({}));
         setStatus('error');
-        setErrorMessage(json.error || 'Email no válido');
+        setErrorMessage('Introduce un email válido');
       } else {
         setStatus('error');
         setErrorMessage('Algo ha fallado. Inténtalo de nuevo en unos minutos.');
@@ -66,70 +71,99 @@ export default function WelcomeDiscountPopup() {
   if (!visible) return null;
 
   return (
-    <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
+    <div className={styles.overlay} onClick={handleClose}>
       <div
         className={styles.card}
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcome-popup-title"
+        onClick={(e) => e.stopPropagation()}
       >
-        <button className={styles.closeBtn} onClick={handleClose} aria-label="Cerrar">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
+        <div
+          className={styles.imageColumn}
+          style={{ backgroundImage: "url('/images/productos/daisy-lifestyle-1.webp')" }}
+          aria-hidden="true"
+        />
 
-        {status !== 'success' ? (
-          <>
-            <h2 id="welcome-popup-title" className={styles.title}>10% de descuento</h2>
-            <p className={styles.subtitle}>
-              Consigue un 10% en tu primer pedido suscribiéndote a nuestra newsletter.
-            </p>
+        <div className={styles.contentColumn}>
+          <button className={styles.closeBtn} onClick={handleClose} aria-label="Cerrar">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
 
-            <input
-              ref={inputRef}
-              className={styles.input}
-              type="email"
-              required
-              placeholder="tu@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={status === 'loading'}
-              onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
-            />
-            {status === 'error' && (
-              <p className={styles.errorMsg}>{errorMessage}</p>
-            )}
+          {status !== 'success' ? (
+            <>
+              <p className={styles.pretitle}>Newsletter Vienapets</p>
 
-            <button
-              type="button"
-              className={styles.ctaBtn}
-              onClick={handleSubmit}
-              disabled={status === 'loading'}
-            >
-              {status === 'loading' ? 'Enviando...' : 'Quiero mi descuento'}
-            </button>
+              <h2 id="welcome-popup-title" className={styles.title}>
+                Descuento exclusivo para tu próxima compra
+              </h2>
 
-            <p className={styles.legal}>
-              Al suscribirte aceptas nuestra{' '}
-              <a href="/politica-privacidad">política de privacidad</a>.
-              {' '}Puedes darte de baja en cualquier momento.
-            </p>
-          </>
-        ) : (
-          <>
-            <h2 id="welcome-popup-title" className={styles.title}>Te damos la bienvenida</h2>
-            <p className={styles.subtitle}>
-              Usa este código en tu primer pedido para conseguir un 10% de descuento:
-            </p>
-            <div className={styles.code}>BIENVENIDA10</div>
-            <p className={styles.successNote}>Te lo hemos enviado también a tu correo.</p>
-            <button type="button" className={styles.secondaryBtn} onClick={handleClose}>
-              Seguir comprando
-            </button>
-          </>
-        )}
+              <p className={styles.subtitle}>
+                Suscríbete y, tras tu primer pedido, recibirás en tu email un 10&nbsp;% de descuento para tu siguiente compra.
+              </p>
+
+              <div>
+                <input
+                  ref={inputRef}
+                  className={styles.input}
+                  type="email"
+                  required
+                  placeholder="tu@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={status === 'loading'}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+                />
+                {status === 'error' && (
+                  <p className={styles.errorMsg}>{errorMessage}</p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className={styles.ctaBtn}
+                onClick={handleSubmit}
+                disabled={status === 'loading'}
+              >
+                {status === 'loading' ? 'Enviando...' : 'Suscribirme'}
+              </button>
+
+              <p className={styles.legal}>
+                Al suscribirte aceptas nuestra{' '}
+                <a href="/politica-privacidad">política de privacidad</a>.
+                {' '}Puedes darte de baja en cualquier momento.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className={styles.checkIcon} aria-hidden="true">
+                <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                  <circle cx="24" cy="24" r="22" stroke="currentColor" strokeWidth="2" />
+                  <polyline points="14,25 21,32 34,17" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+
+              <h2 id="welcome-popup-title" className={styles.titleSuccess}>
+                ¡Suscrito correctamente!
+              </h2>
+
+              <p className={styles.subtitle}>
+                Tras completar tu primer pedido, recibirás en tu email un 10&nbsp;% de descuento para tu siguiente compra.
+              </p>
+
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                onClick={handleClose}
+              >
+                Continuar comprando
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
