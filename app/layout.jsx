@@ -8,6 +8,7 @@ import { Footer } from "@/components/shared/Footer";
 import { CartDrawer } from "@/components/shared/CartDrawer";
 import { PageFade } from "@/components/shared/PageFade";
 import { CookieBanner } from "@/components/CookieBanner";
+import WelcomeDiscountPopup from "@/components/WelcomeDiscountPopup";
 
 // Tipografías de marca cargadas vía next/font/google.
 // Cada una expone su CSS variable, que tokens.css consume en --font-* .
@@ -69,6 +70,7 @@ export default function RootLayout({ children }) {
             <CartDrawer />
           </Suspense>
           <CookieBanner />
+          <WelcomeDiscountPopup />
         </Providers>
       </body>
     </html>
