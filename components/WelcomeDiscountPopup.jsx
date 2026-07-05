@@ -3,10 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import styles from './WelcomeDiscountPopup.module.css';
 
+// Estados del popup tras el submit:
+//   'idle'        → formulario inicial
+//   'loading'     → enviando
+//   'success'     → código enviado por email
+//   'already_sent'→ ya se había enviado antes a este email
+//   'ya_cliente'  → email con pedidos pagados (no aplica el descuento)
+//   'error'       → error genérico
+
 export default function WelcomeDiscountPopup() {
   const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState('');
-  const [status, setStatus] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
+  const [status, setStatus] = useState('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const inputRef = useRef(null);
 
@@ -53,19 +61,40 @@ export default function WelcomeDiscountPopup() {
         body: JSON.stringify({ email }),
       });
 
-      if (res.status === 200) {
-        setStatus('success');
-      } else if (res.status === 400) {
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 400) {
         setStatus('error');
         setErrorMessage('Introduce un email válido');
-      } else {
-        setStatus('error');
-        setErrorMessage('Algo ha fallado. Inténtalo de nuevo en unos minutos.');
+        return;
       }
+
+      if (res.status === 409 && data?.error === 'ya_cliente') {
+        setStatus('ya_cliente');
+        return;
+      }
+
+      if (res.ok && data?.already_sent) {
+        setStatus('already_sent');
+        return;
+      }
+
+      if (res.ok && data?.ok) {
+        setStatus('success');
+        return;
+      }
+
+      setStatus('error');
+      setErrorMessage('Algo ha fallado. Vuelve a intentarlo en unos minutos.');
     } catch {
       setStatus('error');
       setErrorMessage('No hemos podido conectar. Revisa tu conexión.');
     }
+  }
+
+  function handleRetry() {
+    setStatus('idle');
+    setErrorMessage('');
   }
 
   if (!visible) return null;
@@ -93,16 +122,17 @@ export default function WelcomeDiscountPopup() {
             </svg>
           </button>
 
-          {status !== 'success' ? (
+          {/* --- FORMULARIO INICIAL --- */}
+          {(status === 'idle' || status === 'loading' || status === 'error') && (
             <>
-              <p className={styles.pretitle}>Newsletter Vienapets</p>
+              <p className={styles.pretitle}>Descuento de bienvenida</p>
 
               <h2 id="welcome-popup-title" className={styles.title}>
-                Descuento exclusivo para tu próxima compra
+                10&nbsp;% de descuento en tu primera compra
               </h2>
 
               <p className={styles.subtitle}>
-                Suscríbete y, tras tu primer pedido, recibirás en tu email un 10&nbsp;% de descuento para tu siguiente compra.
+                Déjanos tu email y te enviamos el código ahora mismo.
               </p>
 
               <div>
@@ -125,19 +155,22 @@ export default function WelcomeDiscountPopup() {
               <button
                 type="button"
                 className={styles.ctaBtn}
-                onClick={handleSubmit}
+                onClick={status === 'error' ? handleRetry : handleSubmit}
                 disabled={status === 'loading'}
               >
-                {status === 'loading' ? 'Enviando...' : 'Suscribirme'}
+                {status === 'loading' ? 'Enviando...' : status === 'error' ? 'Reintentar' : 'Enviarme el código'}
               </button>
 
               <p className={styles.legal}>
-                Al suscribirte aceptas nuestra{' '}
-                <a href="/politica-privacidad">política de privacidad</a>.
+                Al continuar aceptas nuestra{' '}
+                <a href="/privacidad">política de privacidad</a>.
                 {' '}Puedes darte de baja en cualquier momento.
               </p>
             </>
-          ) : (
+          )}
+
+          {/* --- CÓDIGO ENVIADO --- */}
+          {status === 'success' && (
             <>
               <div className={styles.checkIcon} aria-hidden="true">
                 <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
@@ -147,20 +180,58 @@ export default function WelcomeDiscountPopup() {
               </div>
 
               <h2 id="welcome-popup-title" className={styles.titleSuccess}>
-                ¡Suscrito correctamente!
+                ¡Genial!
               </h2>
 
               <p className={styles.subtitle}>
-                Tras completar tu primer pedido, recibirás en tu email un 10&nbsp;% de descuento para tu siguiente compra.
+                Revisa tu email — te acabamos de enviar tu código de 10&nbsp;%.
               </p>
 
-              <button
-                type="button"
-                className={styles.secondaryBtn}
-                onClick={handleClose}
-              >
-                Continuar comprando
+              <button type="button" className={styles.secondaryBtn} onClick={handleClose}>
+                Ir a la tienda
               </button>
+            </>
+          )}
+
+          {/* --- YA SE ENVIÓ ANTES --- */}
+          {status === 'already_sent' && (
+            <>
+              <div className={styles.checkIcon} aria-hidden="true">
+                <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                  <circle cx="24" cy="24" r="22" stroke="currentColor" strokeWidth="2" />
+                  <line x1="24" y1="14" x2="24" y2="26" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                  <circle cx="24" cy="33" r="1.5" fill="currentColor" />
+                </svg>
+              </div>
+
+              <h2 id="welcome-popup-title" className={styles.titleSuccess}>
+                Ya tienes tu código
+              </h2>
+
+              <p className={styles.subtitle}>
+                Ya te enviamos tu código a este email. Revisa tu bandeja de entrada (y spam) por si acaso.
+              </p>
+
+              <button type="button" className={styles.secondaryBtn} onClick={handleClose}>
+                Entendido
+              </button>
+            </>
+          )}
+
+          {/* --- YA ES CLIENTE --- */}
+          {status === 'ya_cliente' && (
+            <>
+              <h2 id="welcome-popup-title" className={styles.titleSuccess}>
+                Ya eres cliente
+              </h2>
+
+              <p className={styles.subtitle}>
+                Ya eres cliente de VienaPets. Este descuento es exclusivo para nuevas compras.
+              </p>
+
+              <a href="/tienda" className={styles.ctaBtn} onClick={handleClose}>
+                Ver la tienda
+              </a>
             </>
           )}
         </div>
