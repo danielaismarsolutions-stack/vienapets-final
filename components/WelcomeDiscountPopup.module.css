@@ -163,6 +163,44 @@
   text-decoration: underline;
 }
 
+/* Honeypot anti-bot: fuera de pantalla, nunca display:none (algunos bots
+   lo detectan); tabIndex=-1 + aria-hidden lo sacan del flujo real. */
+.honeypot {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.consentRow {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin-top: 0.9rem;
+  cursor: pointer;
+}
+
+.consentCheckbox {
+  margin-top: 2px;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--vp-brown);
+  cursor: pointer;
+}
+
+.consentText {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--vp-ink-muted);
+}
+.consentText a {
+  color: var(--vp-brown);
+  text-decoration: underline;
+}
+
 .checkIcon {
   color: var(--vp-brown);
   display: flex;

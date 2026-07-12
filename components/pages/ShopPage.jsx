@@ -7,6 +7,7 @@ import { useRoute } from "@/components/shared/useRoute";
 import { useIsMobile } from "@/components/shared/useIsMobile";
 import { useTilt } from "@/lib/useTilt";
 import { LQIP_CREAM } from "@/lib/lqip";
+import { estadoProducto } from "@/lib/availability";
 
 // La categoría llega desde el server (mapeada a la del esquema BBDD: arnes,
 // correa, portabolsas, conjunto). El filtro de UI navega por URL para que el
@@ -83,7 +84,7 @@ export function ShopPage({ products = [], initialCategory = null }) {
             <ShopCard
               key={p.id}
               product={p}
-              onClick={() => p.in_stock !== false && go(`/producto/${p.slug}`)}
+              onClick={() => estadoProducto(p) !== "agotado" && go(`/producto/${p.slug}`)}
             />
           ))}
         </div>
@@ -98,7 +99,11 @@ function ShopCard({ product, onClick }) {
   const { ref, onMouseMove, onMouseLeave } = useTilt(8);
   const productImg = product.image || product.meta?.heroImg || null;
   const typeLabel = TYPE_LABEL[product.category] ?? "";
-  const agotado = product.in_stock === false;
+  // 'proximamente' manda sobre 'agotado': la ficha sigue viva (SEO) y
+  // navegable, sólo no es comprable (lib/availability.js).
+  const estado = estadoProducto(product);
+  const proximamente = estado === "proximamente";
+  const agotado = estado === "agotado";
 
   return (
     <article
@@ -144,6 +149,9 @@ function ShopCard({ product, onClick }) {
             placeholder="blur"
             blurDataURL={LQIP_CREAM}
           />
+        )}
+        {proximamente && (
+          <div style={{ position: "absolute", top: 12, left: 12, background: "var(--vp-cream-soft)", color: "var(--vp-brown)", border: "1px solid var(--vp-brown)", padding: "5px 12px", fontSize: 10, letterSpacing: ".22em", textTransform: "uppercase", zIndex: 3 }}>Próximamente</div>
         )}
         {agotado && (
           <div style={{ position: "absolute", top: 12, left: 12, background: "var(--vp-brown)", color: "var(--vp-paper)", padding: "5px 12px", fontSize: 10, letterSpacing: ".22em", textTransform: "uppercase", zIndex: 3 }}>Agotado</div>

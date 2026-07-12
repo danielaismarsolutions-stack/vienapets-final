@@ -12,6 +12,7 @@ import SizeGuide from "@/components/shared/SizeGuide";
 import { SizeGuideTable } from "@/components/shared/SizeGuideTable";
 import { PRODUCT_IMAGES } from "@/scripts/product-images";
 import { LQIP_CREAM } from "@/lib/lqip";
+import { estadoVariante } from "@/lib/availability";
 
 const TYPE_LABEL = {
   arnes: "Arnés",
@@ -108,9 +109,12 @@ export function ProductPage({ product }) {
   // que aporta el precio y el stripe_price_id; el stock se descuenta luego de
   // los componentes. El arnés usa la variante de la talla elegida.
   const currentVariant = isArnes ? variantBySize.get(size) : variantBySize.get(null);
-  const canBuy = isConjunto
+  // 'proximamente' bloquea el producto entero (lib/availability.js); por talla
+  // decide el stock de la variante (arnés) o los componentes (conjunto).
+  const proximamente = estadoVariante(product, currentVariant) === "proximamente";
+  const canBuy = !proximamente && (isConjunto
     ? (availableBySize.get(size) === true && !!currentVariant)
-    : currentVariant?.in_stock === true;
+    : estadoVariante(product, currentVariant) === "disponible" && !!currentVariant);
 
   // Fuente de verdad: Supabase (product.images). Fallback: PRODUCT_IMAGES map.
   // Si Supabase sólo tiene 1 imagen, completamos con la galería del map.
@@ -309,7 +313,9 @@ export function ProductPage({ product }) {
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
                   {ALL_SIZES.map((s) => {
-                    const out = !availableBySize.get(s);
+                    // Si el producto entero está "próximamente", no marcamos cada
+                    // talla como agotada: el bloqueo es del CTA, no de la talla.
+                    const out = !proximamente && !availableBySize.get(s);
                     const selected = size === s;
                     return (
                       <button
@@ -345,7 +351,13 @@ export function ProductPage({ product }) {
               </div>
             )}
 
-            {!needsSize && currentVariant && !canBuy && (
+            {proximamente && (
+              <div style={{ marginBottom: 20, padding: "10px 14px", background: "var(--vp-cream-soft)", color: "var(--vp-brown)", border: "1px solid var(--vp-brown)", fontSize: 12, letterSpacing: ".2em", textTransform: "uppercase" }}>
+                Próximamente
+              </div>
+            )}
+
+            {!proximamente && !needsSize && currentVariant && !canBuy && (
               <div style={{ marginBottom: 20, padding: "10px 14px", background: "var(--vp-cream-soft)", color: "var(--vp-brown)", fontSize: 12, letterSpacing: ".2em", textTransform: "uppercase" }}>
                 Agotado temporalmente
               </div>
@@ -358,7 +370,11 @@ export function ProductPage({ product }) {
                 disabled={!canBuy}
                 style={!canBuy ? { opacity: .5, cursor: "not-allowed" } : undefined}
               >
-                {canBuy ? `Añadir a la cesta · €${product.price_eur}` : "Agotado"}
+                {canBuy
+                  ? `Añadir a la cesta · €${product.price_eur}`
+                  : proximamente
+                    ? "Próximamente disponible"
+                    : "Agotado"}
               </button>
               <button className="vp-btn ghost" style={{ flexShrink: 0 }} aria-label="wish">
                 <Icon.Heart style={{ width: 14, height: 14 }} />
