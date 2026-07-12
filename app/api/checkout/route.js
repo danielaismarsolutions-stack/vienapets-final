@@ -63,7 +63,7 @@ export async function POST(req) {
   const supabase = getServiceSupabase();
   const { data: variants, error } = await supabase
     .from("variants")
-    .select("id, sku, size, stripe_price_id, stripe_price_id_live, stock, stock_reserved, product:products(name, active, price_cents, category, model)")
+    .select("id, sku, size, stripe_price_id, stripe_price_id_live, stock, stock_reserved, product:products(name, active, coming_soon, price_cents, category, model)")
     .in("id", variantIds);
   if (error) {
     return NextResponse.json({ error: "No se pudo validar la cesta." }, { status: 500 });
@@ -80,6 +80,14 @@ export async function POST(req) {
     }
     if (!v.product?.active) {
       return NextResponse.json({ error: `"${v.product?.name ?? "Producto"}" ya no está disponible.` }, { status: 400 });
+    }
+    // Guard anti-oversell / URL manipulada: nunca crear sesión (ni cobrar)
+    // para un producto marcado "próximamente", aunque el carrito lo traiga.
+    if (v.product?.coming_soon) {
+      return NextResponse.json(
+        { error: `"${v.product?.name ?? "Producto"}" estará disponible próximamente y aún no se puede comprar.` },
+        { status: 409 }
+      );
     }
     if (!priceIdOf(v)) {
       return NextResponse.json({ error: `"${v.product?.name ?? "Producto"}" no está listo para la venta.` }, { status: 409 });

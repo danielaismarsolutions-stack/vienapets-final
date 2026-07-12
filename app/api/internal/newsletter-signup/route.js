@@ -8,16 +8,40 @@ import { sendWelcomeDiscountEmail } from '@/lib/emails/sendWelcomeDiscountEmail'
 const BREVO_NEWSLETTER_LIST_ID = 5;
 
 // Código de descuento de primera compra (creado en Stripe, Sprint 8).
+// El código viaja SOLO en el email transaccional: nunca en la respuesta
+// de este endpoint ni en ningún texto público del sitio.
 const DISCOUNT_CODE = 'VIENAPETS10';
+
+// Versión del texto de consentimiento mostrado en el popup (auditoría RGPD).
+const CONSENT_VERSION = 'v1-2026-06';
+
+// TODO(Sprint Seg-1): rate limiting completo por IP/email (p. ej. contador
+// en Supabase o límite en el edge). De momento la protección es honeypot +
+// validación de email + idempotencia por email (welcome_discount_sent).
 
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { email } = body;
+    const { email, consent, website } = body;
+
+    // Honeypot anti-bot: si el campo oculto llega relleno, respondemos 200
+    // sin hacer nada (no damos pistas al bot de que fue detectado).
+    if (typeof website === 'string' && website.trim() !== '') {
+      return NextResponse.json({ ok: true });
+    }
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
         { error: 'Email no válido' },
+        { status: 400 }
+      );
+    }
+
+    // Consentimiento explícito obligatorio (RGPD): sin él no hay alta en
+    // lista ni envío de código.
+    if (consent !== true) {
+      return NextResponse.json(
+        { error: 'consentimiento_obligatorio' },
         { status: 400 }
       );
     }
@@ -104,7 +128,9 @@ export async function POST(request) {
           listIds: [BREVO_NEWSLETTER_LIST_ID],
           updateEnabled: true,
           attributes: {
-            FUENTE: 'popup_bienvenida',
+            FUENTE: 'popup_descuento',
+            VERSION_CONSENTIMIENTO: CONSENT_VERSION,
+            FECHA_CONSENTIMIENTO: new Date().toISOString(),
             BIENVENIDA_ENVIADA: true,
           },
         }),
