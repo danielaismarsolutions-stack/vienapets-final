@@ -19,13 +19,13 @@ export function HistoryPage() {
               <span className="vp-italic" style={{ fontStyle: "italic" }}>Viena Pets</span>.
             </h1>
           </div>
-          {/* Foto editorial duo en arco — object-position ajustado para ver los dos perros */}
+          {/* Foto editorial en arco — bodegón de arneses de los tres estampados */}
           <div style={{ width: "100%", height: isMobile ? 280 : 560, borderRadius: "300px 300px 4px 4px", overflow: "hidden", background: "var(--vp-cream-deep)", position: "relative" }}>
             <Image
               fill
-              src="/images/editorial/grupo-duo-1.webp"
-              alt="Dálmata y galgo juntos con arneses Viena Pets Capri y Peachy"
-              style={{ objectFit: "cover", objectPosition: "center 30%" }}
+              src="/images/editorial/historia-marca-arneses.webp"
+              alt="Arneses Viena Pets de los tres estampados: Capri, Peachy y Daisy"
+              style={{ objectFit: "cover", objectPosition: "center" }}
               sizes={isMobile ? "100vw" : "50vw"}
               priority
               placeholder="blur"
