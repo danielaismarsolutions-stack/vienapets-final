@@ -12,11 +12,12 @@ import { estadoProducto } from "@/lib/availability";
 // La categoría llega desde el server (mapeada a la del esquema BBDD: arnes,
 // correa, portabolsas, conjunto). El filtro de UI navega por URL para que el
 // server vuelva a consultar — así el contador refleja siempre la BBDD.
+// Orden comercial del drop actual: arneses y correas primero.
 const FILTERS = [
   { db: null,           urlCat: null,           label: "Todo" },
-  { db: "conjunto",     urlCat: "conjuntos",    label: "Conjuntos" },
   { db: "arnes",        urlCat: "arneses",      label: "Arneses" },
   { db: "correa",       urlCat: "correas",      label: "Correas" },
+  { db: "conjunto",     urlCat: "conjuntos",    label: "Conjuntos" },
   { db: "portabolsas",  urlCat: "portabolsas",  label: "Portabolsas" },
 ];
 
@@ -27,11 +28,17 @@ const TYPE_LABEL = {
   conjunto: "Conjunto completo",
 };
 
-export function ShopPage({ products = [], initialCategory = null }) {
+export function ShopPage({ products = [], initialCategory = null, availableCategories = null }) {
   const { go } = useRoute();
   const router = useRouter();
   const isMobile = useIsMobile();
   const [sort, setSort] = useState("featured");
+
+  // Solo se ofrecen filtros de categorías con productos listados: mientras
+  // conjuntos y portabolsas estén ocultos (coming_soon) sus chips desaparecen.
+  const filters = availableCategories
+    ? FILTERS.filter((f) => f.db === null || availableCategories.includes(f.db))
+    : FILTERS;
 
   const sorted = useMemo(() => {
     const arr = [...products];
@@ -59,7 +66,7 @@ export function ShopPage({ products = [], initialCategory = null }) {
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 40, flexWrap: "wrap", gap: 20 }}>
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-            {FILTERS.map((f) => {
+            {filters.map((f) => {
               const active = initialCategory === f.db;
               return (
                 <button key={f.label} onClick={() => setFilter(f.urlCat)} style={{

@@ -2,6 +2,16 @@
 
 import { useIsMobile } from "@/components/shared/useIsMobile";
 
+// Foto del ARNÉS por estampado (verificadas una a una: muestran solo el arnés
+// — con correa como mucho — nunca el portabolsas ni el set completo). El copy
+// y los Pantone de la sección se mantienen: el posicionamiento es el diseño
+// exclusivo del estampado, no las piezas del set.
+const SHOWCASE_IMG = {
+  capri:  { src: "/images/productos/capri-main.webp",    alt: "Dálmata con arnés Viena Pets Capri de rayas verdes y rosa, estampado original exclusivo" },
+  peachy: { src: "/images/productos/peachy-main.webp",   alt: "Galgo con arnés Viena Pets Peachy de soles naranja sobre rosa chicle, estampado original exclusivo" },
+  daisy:  { src: "/images/productos/daisy-sentado.webp", alt: "Cavalier con arnés Viena Pets Daisy de lunares chocolate sobre mantequilla, estampado original exclusivo" },
+};
+
 export function MaterialsSection({ models = [] }) {
   const isMobile = useIsMobile();
   return (
@@ -23,8 +33,11 @@ export function MaterialsSection({ models = [] }) {
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: isMobile ? 32 : 32 }}>
           {models.map((m, i) => (
             <div key={m.id}>
-              <div style={{ aspectRatio: "4/5", background: "var(--vp-cream-soft)", position: "relative", overflow: "hidden" }}>
-                <img src={m.materialsImg} alt={`Estampado ${m.name}`} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} />
+              <div style={{ aspectRatio: "4/5", background: SHOWCASE_IMG[m.id] ? "var(--vp-cream-soft)" : m.hex?.primary ?? "var(--vp-cream-soft)", position: "relative", overflow: "hidden" }}>
+                {/* Sin foto limpia de arnés no se enseña el set: queda el swatch del estampado + Pantone */}
+                {SHOWCASE_IMG[m.id] && (
+                  <img src={SHOWCASE_IMG[m.id].src} alt={SHOWCASE_IMG[m.id].alt} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} />
+                )}
                 <div style={{ position: "absolute", top: 16, left: 16, background: "var(--vp-paper)", fontSize: 10, letterSpacing: ".2em", textTransform: "uppercase", padding: "4px 10px", color: "var(--vp-brown)" }}>Estampado · 0{i + 1}</div>
                 <div style={{ position: "absolute", bottom: 16, right: 16, background: "var(--vp-paper)", fontSize: 10, letterSpacing: ".18em", textTransform: "uppercase", padding: "4px 10px", color: "var(--vp-brown)", fontFamily: "var(--font-mono, monospace)" }}>
                   {m.pantones.join(" · ")}
