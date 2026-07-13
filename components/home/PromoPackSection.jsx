@@ -7,6 +7,15 @@ import { useIsMobile } from "@/components/shared/useIsMobile";
 export function PromoPackSection({ models = [] }) {
   const { go } = useRoute();
   const isMobile = useIsMobile();
+
+  // Solo se promocionan conjuntos realmente a la venta. Mientras todos estén
+  // en "próximamente" (drop solo de arneses y correas) la sección desaparece
+  // entera; vuelve sola al hacer restock (coming_soon=false en Supabase).
+  const disponibles = models.filter(
+    (m) => m.priceConjunto != null && m.comingSoon?.conjunto === false
+  );
+  if (disponibles.length === 0) return null;
+
   return (
     <section style={{ padding: isMobile ? "60px 20px" : "100px 40px", background: "var(--vp-cream-soft)" }}>
       <div style={{ maxWidth: 1400, margin: "0 auto" }}>
@@ -24,9 +33,8 @@ export function PromoPackSection({ models = [] }) {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: isMobile ? 20 : 24 }}>
-          {models.map((m) => {
+          {disponibles.map((m) => {
             const packPrice = m.priceConjunto;
-            if (packPrice == null) return null;
             const slug = m.slugs?.conjunto ?? m.slugs?.arnes ?? m.id;
             return (
               <article key={m.id} onClick={() => go(`/producto/${slug}`)} style={{ cursor: "pointer", background: "var(--vp-paper)", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>

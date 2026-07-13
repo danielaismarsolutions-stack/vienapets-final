@@ -7,9 +7,33 @@ import { useRoute } from "@/components/shared/useRoute";
 import { useIsMobile } from "@/components/shared/useIsMobile";
 import { LQIP_CREAM } from "@/lib/lqip";
 
-export function Hero({ model, models = [], heroStyle }) {
+// Fallback si el padre no pasa categorías: solo lo vendible en el drop actual.
+const DEFAULT_CATS = [
+  { key: "arnes", label: "Arneses", urlCat: "arneses" },
+  { key: "correa", label: "Correas", urlCat: "correas" },
+];
+
+export function Hero({ model, models = [], heroStyle, categories = DEFAULT_CATS }) {
   const { go } = useRoute();
   const isMobile = useIsMobile();
+
+  // Frase descriptiva a partir de lo que realmente está a la venta:
+  // "Arneses y correas con diseños exclusivos." / "...correas y portabolsas..."
+  const labels = categories.map((c, i) => (i === 0 ? c.label : c.label.toLowerCase()));
+  const catText =
+    labels.length > 1
+      ? `${labels.slice(0, -1).join(", ")} y ${labels[labels.length - 1]}`
+      : labels[0] ?? "Accesorios";
+
+  const catButtons = categories.map((c, i) => (
+    <button
+      key={c.urlCat}
+      className={`vp-btn olive${i === 0 ? "" : " ghost"}`}
+      onClick={() => go(`/tienda?cat=${c.urlCat}`)}
+    >
+      {c.label}
+    </button>
+  ));
 
   if (heroStyle === "mosaic") {
     return <HeroMosaic models={models} />;
@@ -39,12 +63,9 @@ export function Hero({ model, models = [], heroStyle }) {
           y dueños con <span className="vp-italic" style={{ color: "var(--vp-olive-deep)" }}>buen gusto</span>.
         </h1>
 
-        {/* 3. Botones de categorías — por encima del pliegue */}
+        {/* 3. Botones de categorías — por encima del pliegue, solo lo vendible */}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-          <button className="vp-btn olive" onClick={() => go("/tienda?cat=conjuntos")}>Conjuntos</button>
-          <button className="vp-btn olive ghost" onClick={() => go("/tienda?cat=arneses")}>Arneses</button>
-          <button className="vp-btn olive ghost" onClick={() => go("/tienda?cat=correas")}>Correas</button>
-          <button className="vp-btn olive ghost" onClick={() => go("/tienda?cat=portabolsas")}>Portabolsas</button>
+          {catButtons}
         </div>
 
         {/* 4. Botón Probador IA */}
@@ -92,7 +113,7 @@ export function Hero({ model, models = [], heroStyle }) {
 
         {/* 6. Texto descriptivo */}
         <p style={{ fontSize: 13, color: "var(--vp-ink-soft)", lineHeight: 1.65, margin: "0 0 20px 0" }}>
-          Arneses, correas y portabolsas con diseños exclusivos.
+          {catText} con diseños exclusivos.
           Diseñados en España, en ediciones limitadas.
         </p>
 
@@ -142,15 +163,12 @@ export function Hero({ model, models = [], heroStyle }) {
           </h1>
 
           <p style={{ fontSize: 17, color: "var(--vp-ink-soft)", lineHeight: 1.7, maxWidth: 480, margin: "0 0 40px 0" }}>
-            Arneses, correas y portabolsas con diseños exclusivos.
+            {catText} con diseños exclusivos.
             Diseñados en España, en ediciones limitadas.
           </p>
 
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-            <button className="vp-btn olive" onClick={() => go("/tienda?cat=conjuntos")}>Conjuntos</button>
-            <button className="vp-btn olive ghost" onClick={() => go("/tienda?cat=arneses")}>Arneses</button>
-            <button className="vp-btn olive ghost" onClick={() => go("/tienda?cat=correas")}>Correas</button>
-            <button className="vp-btn olive ghost" onClick={() => go("/tienda?cat=portabolsas")}>Portabolsas</button>
+            {catButtons}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 36, flexWrap: "wrap" }}>
             <button

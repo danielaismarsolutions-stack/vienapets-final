@@ -10,6 +10,13 @@ const MODEL_HERO = {
   peachy: "/images/productos/peachy-conjunto.webp",
   daisy:  "/images/productos/daisy-conjunto.webp",
 };
+// Mientras el conjunto esté en "próximamente", la tarjeta enseña y enlaza el
+// arnés (lo que está a la venta). Vuelve sola al restock (coming_soon=false).
+const ARNES_HERO = {
+  capri:  "/images/productos/capri-arnes.webp",
+  peachy: "/images/productos/peachy-arnes.webp",
+  daisy:  "/images/productos/daisy-arnes.webp",
+};
 
 export function ModelsPage({ models = [] }) {
   const { go } = useRoute();
@@ -26,13 +33,18 @@ export function ModelsPage({ models = [] }) {
 
         <div className={styles.grid}>
           {models.map((m, i) => {
-            const imgSrc = m.heroImg ?? MODEL_HERO[m.id] ?? null;
-            const href = m.slugs?.conjunto ?? m.slugs?.arnes ?? m.id;
+            const conjuntoEnVenta = m.comingSoon?.conjunto === false;
+            const imgSrc = conjuntoEnVenta
+              ? m.heroImg ?? MODEL_HERO[m.id] ?? null
+              : ARNES_HERO[m.id] ?? m.harnessImg ?? null;
+            const href = conjuntoEnVenta
+              ? m.slugs?.conjunto ?? m.slugs?.arnes ?? m.id
+              : m.slugs?.arnes ?? m.id;
             return (
               <article key={m.id} className={styles.card} onClick={() => go(`/producto/${href}`)}>
                 <div className={styles.imageWrap}>
                   {imgSrc && (
-                    <img src={imgSrc} alt={`Conjunto Viena Pets modelo ${m.name}`} />
+                    <img src={imgSrc} alt={`${conjuntoEnVenta ? "Conjunto" : "Arnés"} Viena Pets modelo ${m.name}`} />
                   )}
                 </div>
                 <div className={styles.textBlock}>

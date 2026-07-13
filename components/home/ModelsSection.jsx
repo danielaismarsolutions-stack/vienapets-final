@@ -9,11 +9,19 @@ import { useReveal } from "@/lib/hooks/useReveal";
 import { LQIP_CREAM } from "@/lib/lqip";
 import styles from "./ModelsSection.module.css";
 
-// Imágenes de estudio por modelo (recortes transparentes sobre crema de marca)
-const MODEL_HERO = {
+// Imágenes de estudio por modelo (recortes transparentes sobre crema de marca).
+// Mientras el conjunto esté en "próximamente" la tarjeta enseña y enlaza el
+// arnés — lo que está a la venta. Al hacer restock (coming_soon=false en
+// Supabase) vuelve sola la imagen y el enlace del conjunto.
+const CONJUNTO_HERO = {
   capri:  "/images/productos/capri-conjunto.webp",
   peachy: "/images/productos/peachy-conjunto.webp",
   daisy:  "/images/productos/daisy-conjunto.webp",
+};
+const ARNES_HERO = {
+  capri:  "/images/productos/capri-arnes.webp",
+  peachy: "/images/productos/peachy-arnes.webp",
+  daisy:  "/images/productos/daisy-arnes.webp",
 };
 
 export function ModelsSection({ models = [] }) {
@@ -47,19 +55,35 @@ export function ModelsSection({ models = [] }) {
         gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))",
         gap: "clamp(24px, 3vw, 40px)",
       }}>
-        {models.map((m, i) => (
-          <ModelCard key={m.id} model={m} index={i + 1} onClick={() => go(`/producto/${m.slugs?.conjunto ?? m.slugs?.arnes ?? m.id}`)} />
-        ))}
+        {models.map((m, i) => {
+          const conjuntoEnVenta = m.comingSoon?.conjunto === false;
+          const slug = conjuntoEnVenta
+            ? m.slugs?.conjunto ?? m.slugs?.arnes ?? m.id
+            : m.slugs?.arnes ?? m.id;
+          return (
+            <ModelCard
+              key={m.id}
+              model={m}
+              index={i + 1}
+              conjuntoEnVenta={conjuntoEnVenta}
+              onClick={() => go(`/producto/${slug}`)}
+            />
+          );
+        })}
       </div>
     </section>
   );
 }
 
-function ModelCard({ model, index, onClick }) {
+function ModelCard({ model, index, conjuntoEnVenta, onClick }) {
   const [hover, setHover] = useState(false);
   const { ref, onMouseMove, onMouseLeave } = useTilt(9);
   const [revealRef, visible] = useReveal();
-  const heroSrc = MODEL_HERO[model.name?.toLowerCase()] ?? model.heroImg;
+  const key = model.name?.toLowerCase();
+  const heroSrc = conjuntoEnVenta
+    ? CONJUNTO_HERO[key] ?? model.heroImg
+    : ARNES_HERO[key] ?? model.harnessImg;
+  const piezaAlt = conjuntoEnVenta ? "Conjunto" : "Arnés";
   const delay = (index - 1) * 120;
 
   return (
@@ -87,7 +111,7 @@ function ModelCard({ model, index, onClick }) {
             <Image
               fill
               src={heroSrc}
-              alt={`Conjunto Viena Pets modelo ${model.name}`}
+              alt={`${piezaAlt} Viena Pets modelo ${model.name}`}
               style={{
                 objectFit: "contain",
                 inset: "2%",
