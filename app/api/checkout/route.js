@@ -43,6 +43,19 @@ export async function POST(req) {
     return NextResponse.json({ error: "La cesta está vacía." }, { status: 400 });
   }
 
+  // Nombre del peludo: requerido desde el checkout. Viaja en la metadata de la
+  // sesión de Stripe y el webhook lo persiste en orders.dog_name para el
+  // correo operativo de Lucía. Sanitizado: trim + tope de 200 caracteres
+  // (el límite de un valor de metadata en Stripe es 500).
+  const dogName =
+    typeof body?.dog_name === "string" ? body.dog_name.trim().slice(0, 200) : "";
+  if (!dogName) {
+    return NextResponse.json(
+      { error: "Dinos el nombre de tu peludo para completar el pedido." },
+      { status: 400 }
+    );
+  }
+
   // Normaliza agrupando por (variantId, harnessSize): los conjuntos comparten el
   // mismo variantId del bundle, así que la talla del arnés separa las líneas.
   const entriesByKey = new Map();
@@ -228,7 +241,15 @@ export async function POST(req) {
       ],
       success_url: `${SITE_URL}/exito?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${SITE_URL}/carrito`,
+      // Redundancia: el mismo dog_name también en el PaymentIntent, para verlo
+      // desde el pago en el Dashboard de Stripe aunque se pierda la sesión.
+      payment_intent_data: {
+        metadata: { dog_name: dogName },
+      },
       metadata: {
+        // Nombre del peludo (recogido en el checkout): el webhook lo persiste
+        // en orders.dog_name para el correo operativo.
+        dog_name: dogName,
         // Resumen para depuración. El pedido real lo persiste el webhook.
         cart_summary: JSON.stringify(
           entries.map((e) => ({ v: e.variantId, q: e.qty, ...(e.harnessSize ? { s: e.harnessSize } : {}) }))
