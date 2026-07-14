@@ -19,6 +19,11 @@ export function CheckoutPage() {
   const isMobile = useIsMobile();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Nombre del peludo: requerido antes de ir a la pasarela. Viaja al servidor
+  // como dog_name, se guarda con el pedido y aparece en el correo operativo
+  // que recibe Lucía (personaliza la preparación del envío).
+  const [dogName, setDogName] = useState("");
+  const [dogNameError, setDogNameError] = useState(null);
 
   if (items.length === 0) {
     return (
@@ -33,6 +38,17 @@ export function CheckoutPage() {
   }
 
   const handlePay = async () => {
+    // Validación del nombre del peludo: sin él no se continúa al pago.
+    const nombrePeludo = dogName.trim();
+    if (!nombrePeludo || nombrePeludo.length > 40) {
+      setDogNameError(
+        !nombrePeludo
+          ? "Dinos el nombre de tu peludo para continuar."
+          : "El nombre no puede superar los 40 caracteres."
+      );
+      document.getElementById("dog-name")?.focus();
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -40,6 +56,7 @@ export function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          dog_name: nombrePeludo,
           items: items.map((it) => ({
             variantId: it.variantId,
             qty: it.qty,
@@ -105,6 +122,51 @@ export function CheckoutPage() {
               r={<span className="vp-serif" style={{ fontSize: 20, color: "var(--vp-brown)" }}>{eur(total_cents)}</span>}
             />
             <div style={{ fontSize: 11, color: "var(--vp-ink-muted)", marginTop: 4 }}>IVA incluido. La dirección de envío se solicita en el siguiente paso.</div>
+          </div>
+
+          {/* Nombre del peludo — requerido. De cara al cliente siempre "peludo". */}
+          <div style={{ marginTop: 24 }}>
+            <label
+              htmlFor="dog-name"
+              style={{ display: "block", fontSize: 12, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--vp-brown)", marginBottom: 8 }}
+            >
+              ¿Para quién es? Nombre del peludo *
+            </label>
+            <input
+              id="dog-name"
+              type="text"
+              value={dogName}
+              maxLength={40}
+              required
+              placeholder="P. ej. Viena"
+              aria-invalid={dogNameError ? "true" : "false"}
+              aria-describedby={dogNameError ? "dog-name-error" : undefined}
+              onChange={(e) => {
+                setDogName(e.target.value);
+                if (dogNameError) setDogNameError(null);
+              }}
+              style={{
+                width: "100%",
+                padding: "12px 14px",
+                fontSize: 15,
+                fontFamily: "inherit",
+                color: "var(--vp-brown)",
+                background: "var(--vp-paper)",
+                border: dogNameError ? "1px solid rgba(160,60,40,.55)" : "1px solid rgba(74,46,28,.3)",
+                borderRadius: 2,
+                outline: "none",
+                boxSizing: "border-box",
+              }}
+            />
+            {dogNameError ? (
+              <div id="dog-name-error" role="alert" style={{ marginTop: 8, fontSize: 13, color: "#8a3b2c" }}>
+                {dogNameError}
+              </div>
+            ) : (
+              <div style={{ marginTop: 8, fontSize: 12, color: "var(--vp-ink-muted)" }}>
+                Lo usamos para preparar tu pedido con mimo.
+              </div>
+            )}
           </div>
 
           {error && (

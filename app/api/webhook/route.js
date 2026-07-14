@@ -114,6 +114,23 @@ async function persistPaidOrder(stripe, session) {
     throw new Error(`RPC process_paid_order falló: ${error.message}`);
   }
 
+  // Nombre del peludo (metadata escrita por /api/checkout) → orders.dog_name.
+  // Se persiste AQUÍ, tras la RPC y antes de componer los correos (que releen
+  // el pedido de la BBDD), para no tocar process_paid_order. Va antes del
+  // check de idempotencia para que un reintento de Stripe también lo escriba.
+  // Nunca rompe el webhook: si falla (p. ej. la columna aún no existe), se
+  // registra y se continúa — el pedido es lo crítico.
+  const dogName = (full.metadata?.dog_name || "").trim().slice(0, 200) || null;
+  if (dogName) {
+    const { error: dogErr } = await supabase
+      .from("orders")
+      .update({ dog_name: dogName })
+      .eq("stripe_session_id", full.id);
+    if (dogErr) {
+      console.error(`[webhook] No se pudo guardar dog_name para ${full.id}: ${dogErr.message}`);
+    }
+  }
+
   if (!data?.created) {
     console.log(`[webhook] Pedido ya existente para ${full.id}; idempotencia OK, no se duplica.`);
     return;
