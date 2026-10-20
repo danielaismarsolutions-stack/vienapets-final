@@ -1,7 +1,10 @@
 import { ShopPage } from "@/components/pages/ShopPage";
 import { getAllProducts } from "@/lib/queries/products";
 
-export const revalidate = 60;
+// Stock en tiempo real: el listado NO se cachea (antes ISR revalidate=60). Así
+// el badge "Agotado" refleja al instante la disponibilidad real, incluida la
+// derivada de componentes en los conjuntos.
+export const dynamic = "force-dynamic";
 
 // [TOGGLE] Mientras solo se venden arneses y correas, los productos marcados
 // coming_soon (conjuntos y portabolsas) se ocultan por completo de la tienda.
