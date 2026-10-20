@@ -27,6 +27,7 @@ export async function POST(request) {
     // Honeypot anti-bot: si el campo oculto llega relleno, respondemos 200
     // sin hacer nada (no damos pistas al bot de que fue detectado).
     if (typeof website === 'string' && website.trim() !== '') {
+      console.info('[newsletter-signup] honeypot relleno → 200 sin acción');
       return NextResponse.json({ ok: true });
     }
 
@@ -46,8 +47,20 @@ export async function POST(request) {
       );
     }
 
-    if (!process.env.BREVO_API_KEY) {
-      console.error('[newsletter-signup] BREVO_API_KEY no configurada');
+    // Fallo RUIDOSO si falta configuración: log con el NOMBRE exacto de las
+    // env vars ausentes (nunca el valor) para que el 5xx sea diagnosticable
+    // desde los runtime logs de Vercel sin adivinar.
+    const REQUIRED_ENV = [
+      'NEXT_PUBLIC_SUPABASE_URL',
+      'SUPABASE_SERVICE_ROLE_KEY', // la tabla es service_role-only (RLS)
+      'BREVO_API_KEY',
+      'BREVO_SENDER_EMAIL',
+    ];
+    const missingEnv = REQUIRED_ENV.filter((k) => !process.env[k]);
+    if (missingEnv.length > 0) {
+      console.error(
+        `[newsletter-signup] Env vars ausentes en este entorno: ${missingEnv.join(', ')}`
+      );
       return NextResponse.json(
         { error: 'Servicio temporalmente no disponible' },
         { status: 503 }
@@ -55,17 +68,28 @@ export async function POST(request) {
     }
 
     const emailNorm = email.trim().toLowerCase();
+    // Email enmascarado para logs (minimización de PII).
+    const emailLog = emailNorm.slice(0, 3) + '***@' + emailNorm.split('@')[1];
     const supabase = getServiceSupabase();
 
     // Verificar si es cliente existente con pedidos pagados
-    const { data: existingOrders } = await supabase
+    const { data: existingOrders, error: ordersErr } = await supabase
       .from('orders')
       .select('id')
       .ilike('customer_email', emailNorm)
       .in('status', ['paid', 'shipped', 'delivered'])
       .limit(1);
 
+    // Si la consulta falla no bloqueamos el alta (el descuento de primera
+    // compra se puede reconciliar a posteriori), pero queda rastro en logs.
+    if (ordersErr) {
+      console.error('[newsletter-signup] Error consultando orders (se continúa):', ordersErr);
+    }
+
     if (existingOrders && existingOrders.length > 0) {
+      // Rechazo por diseño, no un error: el descuento es solo para primera
+      // compra. Se loguea el porqué — un 409 sin rastro cuesta un debugging.
+      console.info(`[newsletter-signup] 409 ya_cliente: ${emailLog} tiene pedidos pagados`);
       return NextResponse.json({
         ok: false,
         error: 'ya_cliente',
@@ -81,6 +105,7 @@ export async function POST(request) {
       .maybeSingle();
 
     if (existingSignup) {
+      console.info(`[newsletter-signup] already_sent: ${emailLog}`);
       return NextResponse.json({
         ok: true,
         already_sent: true,
@@ -174,6 +199,7 @@ export async function POST(request) {
       // No bloqueamos al usuario — el email puede reintentarse por cron
     }
 
+    console.info(`[newsletter-signup] alta OK: ${emailLog} (brevo_synced=${brevoSynced})`);
     return NextResponse.json({
       ok: true,
       code_sent: true,
